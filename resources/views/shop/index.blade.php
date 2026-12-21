@@ -28,9 +28,9 @@
         <aside class="hero-card">
             <span class="eyebrow">How this demo flows</span>
             <ol class="steps">
-                <li><span>01</span><div><strong>Pick a product</strong><small>Fake catalog, integer paisa prices.</small></div></li>
+                <li><span>01</span><div><strong>Pick a product</strong><small>Fake catalog, integer minor-unit prices.</small></div></li>
                 <li><span>02</span><div><strong>Choose a gateway</strong><small>Unified Payngin checkout request.</small></div></li>
-                <li><span>03</span><div><strong>Pay in sandbox</strong><small>Hosted gateway page (eSewa / Fonepay).</small></div></li>
+                <li><span>03</span><div><strong>Pay in sandbox</strong><small>Hosted gateway page (eSewa / Khalti / Fonepay / Stripe).</small></div></li>
                 <li><span>04</span><div><strong>See it in admin</strong><small>Orders, payment attempts, timelines, refunds.</small></div></li>
             </ol>
             <a class="btn btn-secondary btn-block" href="{{ route('admin.orders.index') }}">Open orders admin →</a>

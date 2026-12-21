@@ -27,7 +27,7 @@ class PaymentController extends Controller
 
         try {
             $driver = app(Payngin::class)->driver($payment->gateway);
-            $result = $driver->lookup($payment->lookupReference(), $payment->money());
+            $result = $driver->lookup((string) $payment->reference_id, $payment->money());
             $checkout->applyResult($payment, $result);
 
             return back()->with('success', 'Payment status refreshed: '.OrderPresenter::paymentStatusLabel($payment->fresh()?->status ?? $payment->status).'.');

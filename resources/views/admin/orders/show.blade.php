@@ -109,8 +109,7 @@
 
             <div class="kv-grid">
                 <div><span class="label">Payment ULID</span><code>{{ $payment->ulid }}</code></div>
-                <div><span class="label">Reference</span><code>{{ $payment->reference }}</code></div>
-                <div><span class="label">Gateway reference</span><code>{{ $payment->gateway_reference ?: '—' }}</code></div>
+                <div><span class="label">Reference ID</span><code>{{ $payment->reference_id ?: '—' }}</code></div>
                 <div><span class="label">Transaction ID</span><code>{{ $payment->transaction_id ?: '—' }}</code></div>
                 <div><span class="label">Gateway status</span><code>{{ $payment->gateway_status ?: '—' }}</code></div>
                 <div><span class="label">Failure reason</span><span>{{ $payment->failure_reason ?: '—' }}</span></div>

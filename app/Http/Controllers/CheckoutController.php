@@ -21,8 +21,13 @@ class CheckoutController extends Controller
         $gateways = $checkout->gatewayCatalog();
         $available = $checkout->availableGateways();
         $defaultGateway = array_key_first($available);
+        $prefill = [
+            'name' => 'Ram Bahadur',
+            'email' => 'ram@example.com',
+            'phone' => '9800000000',
+        ];
 
-        return view('checkout.show', compact('product', 'gateways', 'available', 'defaultGateway'));
+        return view('checkout.show', compact('product', 'gateways', 'available', 'defaultGateway', 'prefill'));
     }
 
     public function store(Request $request, Product $product, CheckoutService $checkout): RedirectResponse|Initiation

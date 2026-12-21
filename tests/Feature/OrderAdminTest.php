@@ -46,7 +46,7 @@ class OrderAdminTest extends TestCase
             'order' => $order->order_number,
         ]).'?'.http_build_query([
             'pidx' => 'PIDX_DEMO_1',
-            'purchase_order_id' => $payment->reference,
+            'purchase_order_id' => 'IGNORED-MERCHANT-REF',
             'status' => 'Completed',
             'transaction_id' => 'TXN_DEMO_1',
         ]))->assertRedirect(route('orders.show', $order));
@@ -89,7 +89,7 @@ class OrderAdminTest extends TestCase
             ->assertSee($order->order_number)
             ->assertSee('Payment attempts (1)')
             ->assertSee($payment->ulid)
-            ->assertSee($payment->reference)
+            ->assertSee($payment->reference_id)
             ->assertSee('PIDX_DEMO_1')
             ->assertSee('TXN_DEMO_1')
             ->assertSee('Raw payloads')
@@ -203,7 +203,7 @@ class OrderAdminTest extends TestCase
             'order_id' => $esewaOrder->id,
             'ulid' => (string) Str::ulid(),
             'gateway' => 'esewa',
-            'reference' => $esewaOrder->order_number.'-TEST',
+            'reference_id' => $esewaOrder->order_number.'-TEST',
             'transaction_id' => 'ESEWA_TXN_1',
             'amount' => 65000,
             'currency' => 'NPR',

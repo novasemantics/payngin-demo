@@ -13,8 +13,7 @@ return new class extends Migration
             $table->foreignId('order_id')->constrained()->cascadeOnDelete();
             $table->string('ulid', 26)->unique();
             $table->string('gateway', 40)->index();
-            $table->string('reference', 64)->index();
-            $table->string('gateway_reference')->nullable();
+            $table->string('reference_id', 128)->nullable()->index();
             $table->string('transaction_id')->nullable();
             $table->unsignedBigInteger('amount');
             $table->string('currency', 3)->default('NPR');

@@ -37,7 +37,7 @@ class ApiTest extends TestCase
 
         $this->getJson('/api/gateways')
             ->assertOk()
-            ->assertJsonCount(4, 'data')
+            ->assertJsonCount(5, 'data')
             ->assertJsonPath('data.0.key', 'esewa')
             ->assertJsonPath('data.0.available', true)
             ->assertJsonPath('data.1.key', 'khalti')
@@ -47,7 +47,10 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.1.capabilities.status_lookup', true)
             ->assertJsonPath('data.2.key', 'fonepay')
             ->assertJsonPath('data.2.available', false)
-            ->assertJsonPath('data.3.available', false);
+            ->assertJsonPath('data.3.available', false)
+            ->assertJsonPath('data.4.key', 'stripe')
+            ->assertJsonPath('data.4.available', true)
+            ->assertJsonPath('data.4.capabilities.refunds', true);
     }
 
     public function test_api_checkout_creates_order_and_returns_initiation_for_khalti_and_esewa(): void
@@ -79,7 +82,7 @@ class ApiTest extends TestCase
         $this->assertSame('khalti', $payment->gateway);
         $this->assertSame(PaymentStatus::Pending, $payment->status);
         $this->assertSame($order->id, $payment->order_id);
-        $this->assertSame('PIDX_DEMO_1', $payment->gateway_reference);
+        $this->assertSame('PIDX_DEMO_1', $payment->reference_id);
         $this->assertIsArray($payment->request_payload);
 
         $esewa = $this->postJson('/api/orders', [
@@ -96,6 +99,21 @@ class ApiTest extends TestCase
         $this->assertIsArray($esewa->json('data.initiation.fields'));
         $this->assertSame('650.00', $esewa->json('data.initiation.fields.total_amount'));
         $this->assertSame('EPAYTEST', $esewa->json('data.initiation.fields.product_code'));
+
+        $this->fakeStripeInitiation();
+
+        $stripe = $this->postJson('/api/orders', [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'customer_name' => 'Stripe Buyer',
+            'customer_email' => 'stripe@example.com',
+            'gateway' => 'stripe',
+        ]);
+
+        $stripe->assertCreated()
+            ->assertJsonPath('data.initiation.type', 'redirect')
+            ->assertJsonPath('data.initiation.reference_id', 'cs_test_demo')
+            ->assertJsonPath('data.initiation.url', 'https://checkout.stripe.test/c/pay/cs_test_demo');
     }
 
     public function test_api_validation_errors_and_unconfigured_gateway(): void
@@ -137,9 +155,8 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.latest_payment.gateway', 'khalti')
             ->assertJsonPath('data.latest_payment.status', 'pending')
-            ->assertJsonPath('data.latest_payment.reference', $payment->reference)
-            ->assertJsonPath('data.latest_payment.gateway_reference', 'PIDX_DEMO_1')
-            ->assertJsonPath('available_gateways', ['khalti']);
+            ->assertJsonPath('data.latest_payment.reference_id', $payment->reference_id)
+            ->assertJsonPath('available_gateways', ['khalti', 'stripe']);
 
         $this->fakeKhaltiLookup(['total_amount' => 65000]);
 
@@ -169,7 +186,7 @@ class ApiTest extends TestCase
             'order_id' => $order->id,
             'ulid' => (string) Str::ulid(),
             'gateway' => 'khalti',
-            'reference' => $order->order_number.'-OLD1',
+            'reference_id' => $order->order_number.'-OLD1',
             'amount' => $order->total,
             'currency' => 'NPR',
             'status' => PaymentStatus::Failed,
@@ -186,7 +203,7 @@ class ApiTest extends TestCase
 
         $this->assertSame(2, $order->payments()->count());
         $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
-        $this->assertSame('PIDX_API_RETRY', $order->payments()->latest('id')->first()->gateway_reference);
+        $this->assertSame('PIDX_API_RETRY', $order->payments()->latest('id')->first()->reference_id);
     }
 
     public function test_api_admin_orders_refresh_and_refund(): void
@@ -222,7 +239,7 @@ class ApiTest extends TestCase
         $this->getJson("/api/admin/orders/{$order->order_number}")
             ->assertOk()
             ->assertJsonPath('data.order_number', $order->order_number)
-            ->assertJsonPath('data.payments.0.gateway_reference', 'PIDX_DEMO_1')
+            ->assertJsonPath('data.payments.0.reference_id', 'PIDX_DEMO_1')
             ->assertJsonPath('data.payments.0.transaction_id', 'TXN_DEMO_1')
             ->assertJsonStructure(['data' => ['activities', 'payments' => [['request_payload', 'response_payload', 'refunds']]]]);
 
@@ -260,7 +277,7 @@ class ApiTest extends TestCase
             'order_id' => $order->id,
             'ulid' => (string) Str::ulid(),
             'gateway' => 'khalti',
-            'reference' => $order->order_number.'-PAID',
+            'reference_id' => $order->order_number.'-PAID',
             'amount' => $order->total,
             'currency' => 'NPR',
             'status' => PaymentStatus::Paid,

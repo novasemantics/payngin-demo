@@ -29,6 +29,7 @@ class PaymentCallbackController extends Controller
         $amount = null;
         $connectipsPayment = null;
         $khaltiPayment = null;
+        $stripePayment = null;
 
         if ($gateway === 'connectips') {
             $txnId = $request->query('TXNID');
@@ -36,7 +37,7 @@ class PaymentCallbackController extends Controller
             if (is_string($txnId) && $txnId !== '') {
                 $query = Payment::query()
                     ->where('gateway', 'connectips')
-                    ->where('reference', $txnId);
+                    ->where('reference_id', $txnId);
 
                 if ($order !== null) {
                     $query->where('order_id', $order->id);
@@ -56,13 +57,29 @@ class PaymentCallbackController extends Controller
             if (is_string($pidx) && $pidx !== '') {
                 $query = Payment::query()
                     ->where('gateway', 'khalti')
-                    ->where('gateway_reference', $pidx);
+                    ->where('reference_id', $pidx);
 
                 if ($order !== null) {
                     $query->where('order_id', $order->id);
                 }
 
                 $khaltiPayment = $query->latest('id')->first();
+            }
+        }
+
+        if ($gateway === 'stripe') {
+            $sessionId = $request->query('session_id');
+
+            if (is_string($sessionId) && $sessionId !== '') {
+                $query = Payment::query()
+                    ->where('gateway', 'stripe')
+                    ->where('reference_id', $sessionId);
+
+                if ($order !== null) {
+                    $query->where('order_id', $order->id);
+                }
+
+                $stripePayment = $query->latest('id')->first();
             }
         }
 
@@ -95,7 +112,7 @@ class PaymentCallbackController extends Controller
             return $this->fail($order, 'Could not verify the payment callback right now.');
         }
 
-        $payment = $this->resolvePayment($order, $gateway, $result, $connectipsPayment ?? $khaltiPayment);
+        $payment = $this->resolvePayment($order, $gateway, $result, $connectipsPayment ?? $khaltiPayment ?? $stripePayment);
 
         if ($payment === null) {
             $this->recordVerificationFailure($checkout, $order, $gateway, 'No matching payment was found for this callback.', 'payment_not_found');
@@ -131,7 +148,7 @@ class PaymentCallbackController extends Controller
         }
 
         try {
-            $result = $driver->lookup($payment->lookupReference(), $payment->money());
+            $result = $driver->lookup((string) $payment->reference_id, $payment->money());
         } catch (VerificationTransportException $exception) {
             $this->recordVerificationFailure($checkout, $order, $gateway, $exception->getMessage(), 'transport_error');
 
@@ -165,18 +182,17 @@ class PaymentCallbackController extends Controller
             return $resolved;
         }
 
-        if ($gateway === 'khalti') {
+        if ($gateway === 'khalti' || $gateway === 'stripe') {
             return null;
         }
 
-        $reference = $result->reference;
+        $referenceId = $result->referenceId;
 
         if ($order !== null) {
             $query = $order->payments()->where('gateway', $gateway);
 
-            if ($reference !== null && $reference !== '') {
-                $payment = (clone $query)->where('reference', $reference)->latest('id')->first()
-                    ?? (clone $query)->where('gateway_reference', $reference)->latest('id')->first();
+            if ($referenceId !== null && $referenceId !== '') {
+                $payment = (clone $query)->where('reference_id', $referenceId)->latest('id')->first();
 
                 if ($payment !== null) {
                     return $payment;
@@ -190,12 +206,11 @@ class PaymentCallbackController extends Controller
                 ?? (clone $query)->latest('id')->first();
         }
 
-        if ($reference === null || $reference === '') {
+        if ($referenceId === null || $referenceId === '') {
             return null;
         }
 
-        return Payment::query()->where('gateway', $gateway)->where('reference', $reference)->latest('id')->first()
-            ?? Payment::query()->where('gateway', $gateway)->where('gateway_reference', $reference)->latest('id')->first();
+        return Payment::query()->where('gateway', $gateway)->where('reference_id', $referenceId)->latest('id')->first();
     }
 
     private function recordVerificationFailure(CheckoutService $checkout, ?Order $order, string $gateway, string $reason, string $code): void

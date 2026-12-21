@@ -16,8 +16,7 @@ class Payment extends Model
         'order_id',
         'ulid',
         'gateway',
-        'reference',
-        'gateway_reference',
+        'reference_id',
         'transaction_id',
         'amount',
         'currency',
@@ -56,11 +55,6 @@ class Payment extends Model
     public function money(): Money
     {
         return Money::of($this->amount, Currency::from($this->currency));
-    }
-
-    public function lookupReference(): string
-    {
-        return $this->gateway_reference ?: $this->reference;
     }
 
     public function refundedTotal(): int

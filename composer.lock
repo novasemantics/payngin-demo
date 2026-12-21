@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6cab14a17e4c2864260ff6b0fcc7e94b",
+    "content-hash": "6824df7bf68a7f100f60cec934f0c122",
     "packages": [
         {
             "name": "brick/math",
@@ -2462,19 +2462,15 @@
         },
         {
             "name": "novasemantics/payngin",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../Packages/payngin",
-                "reference": "ff9155957838109d1d381d6b453cfb896e0cc106"
+                "reference": "d29f15909ca39c4f1a9b024699a6cc832e0b4d4d"
             },
             "require": {
-                "illuminate/console": "^12.0 || ^13.0",
                 "illuminate/contracts": "^12.0 || ^13.0",
-                "illuminate/database": "^12.0 || ^13.0",
-                "illuminate/events": "^12.0 || ^13.0",
                 "illuminate/http": "^12.0 || ^13.0",
-                "illuminate/routing": "^12.0 || ^13.0",
                 "illuminate/support": "^12.0 || ^13.0",
                 "php": "^8.3"
             },
@@ -2498,8 +2494,7 @@
             },
             "autoload": {
                 "psr-4": {
-                    "Novasemantics\\Payngin\\": "src/",
-                    "Novasemantics\\Payngin\\Database\\Factories\\": "database/factories/"
+                    "Novasemantics\\Payngin\\": "src/"
                 }
             },
             "autoload-dev": {
@@ -2536,7 +2531,7 @@
             "license": [
                 "MIT"
             ],
-            "description": "Unified, fluent Laravel payment gateway package with clean driver architecture.",
+            "description": "Stateless, Laravel payment gateway SDK with one clean API for eSewa, Khalti, Fonepay, ConnectIPS and Stripe.",
             "keywords": [
                 "connectips",
                 "esewa",
@@ -2545,7 +2540,8 @@
                 "khalti",
                 "laravel",
                 "nepal",
-                "payments"
+                "payments",
+                "stripe"
             ],
             "transport-options": {
                 "symlink": true,

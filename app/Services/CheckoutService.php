@@ -72,21 +72,17 @@ class CheckoutService
     {
         $order->loadMissing('items');
 
-        do {
-            $reference = $order->order_number.'-'.strtoupper(Str::random(4));
-        } while (Payment::query()->where('reference', $reference)->exists());
-
         $payment = Payment::query()->create([
             'order_id' => $order->id,
             'ulid' => (string) Str::ulid(),
             'gateway' => $gateway,
-            'reference' => $reference,
+            'reference_id' => null,
             'amount' => $order->total,
             'currency' => $order->currency,
             'status' => PaymentStatus::Pending,
         ]);
 
-        $request = PaymentRequest::make(Money::npr($order->total), $reference)
+        $request = PaymentRequest::make(Money::npr($order->total))
             ->description('Order '.$order->order_number)
             ->customer($order->customer_name, $order->customer_email, $order->customer_phone)
             ->returnUrl(route('payments.callback', [
@@ -108,8 +104,8 @@ class CheckoutService
         }
 
         $payment->update([
+            'reference_id' => $initiation->referenceId,
             'request_payload' => $initiation->toArray(),
-            'gateway_reference' => $initiation->gatewayReference,
         ]);
 
         if ($order->status !== OrderStatus::Pending) {
@@ -120,7 +116,7 @@ class CheckoutService
         $this->activity($order, 'payment.initiated', 'Payment initiated via '.$this->gatewayLabel($gateway), [
             'payment' => $payment->ulid,
             'gateway' => $gateway,
-            'reference' => $reference,
+            'reference_id' => $initiation->referenceId,
             'initiation' => $initiation->type->value,
         ]);
 
@@ -136,7 +132,7 @@ class CheckoutService
             $result = new PaymentResult(
                 status: PaymentStatus::Ambiguous,
                 amount: $result->amount,
-                reference: $result->reference,
+                referenceId: $result->referenceId,
                 transactionId: $result->transactionId,
                 gatewayStatus: $result->gatewayStatus,
                 raw: $result->raw,
@@ -182,7 +178,7 @@ class CheckoutService
             $this->activity($order, 'payment.completed', 'Payment confirmed — '.Money::npr($payment->amount)->format(), [
                 'payment' => $payment->ulid,
                 'gateway' => $payment->gateway,
-                'gateway_reference' => $payment->gateway_reference,
+                'reference_id' => $payment->reference_id,
                 'transaction_id' => $payment->transaction_id,
             ]);
         }
@@ -319,9 +315,13 @@ class CheckoutService
             return null;
         }
 
+        if ($payment->reference_id === null || trim($payment->reference_id) === '') {
+            return null;
+        }
+
         $result = app(Payngin::class)
             ->driver($payment->gateway)
-            ->lookup($payment->lookupReference(), $payment->money());
+            ->lookup($payment->reference_id, $payment->money());
 
         $this->applyResult($payment, $result);
 
@@ -367,7 +367,7 @@ class CheckoutService
             [
                 'payment' => $payment->ulid,
                 'gateway' => $gateway,
-                'reference' => $payment->reference,
+                'reference_id' => $payment->reference_id,
                 'failure_reason' => 'initiation_failed',
             ],
         );

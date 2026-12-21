@@ -17,12 +17,12 @@
                 <div class="form-row">
                     <label class="field">
                         <span>Your name</span>
-                        <input type="text" name="customer_name" value="{{ old('customer_name') }}" required maxlength="120" placeholder="Ram Bahadur" autocomplete="name">
+                        <input type="text" name="customer_name" value="{{ old('customer_name', $prefill['name']) }}" required maxlength="120" placeholder="Ram Bahadur" autocomplete="name">
                         @error('customer_name')<em class="field-error">{{ $message }}</em>@enderror
                     </label>
                     <label class="field">
                         <span>Phone <small>optional</small></span>
-                        <input type="text" name="customer_phone" value="{{ old('customer_phone') }}" maxlength="40" placeholder="9800000000" autocomplete="tel">
+                        <input type="text" name="customer_phone" value="{{ old('customer_phone', $prefill['phone']) }}" maxlength="40" placeholder="9800000000" autocomplete="tel">
                         @error('customer_phone')<em class="field-error">{{ $message }}</em>@enderror
                     </label>
                 </div>
@@ -30,7 +30,7 @@
                 <div class="form-row">
                     <label class="field">
                         <span>Email <small>optional</small></span>
-                        <input type="email" name="customer_email" value="{{ old('customer_email') }}" maxlength="190" placeholder="ram@example.com" autocomplete="email">
+                        <input type="email" name="customer_email" value="{{ old('customer_email', $prefill['email']) }}" maxlength="190" placeholder="ram@example.com" autocomplete="email">
                         @error('customer_email')<em class="field-error">{{ $message }}</em>@enderror
                     </label>
                     <label class="field field-small">
@@ -117,7 +117,7 @@
             const total = document.getElementById('summary-total');
             const payButton = document.getElementById('pay-button');
 
-            const format = (paisa) => 'NPR ' + (paisa / 100).toLocaleString('en-US', {
+            const format = (minorUnits) => 'NPR ' + (minorUnits / 100).toLocaleString('en-US', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
             });

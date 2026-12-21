@@ -29,4 +29,11 @@ return [
         'color' => '#0B5CAB',
         'hint' => 'Set CONNECTIPS_* credentials and CREDITOR.pfx in .env',
     ],
+    'stripe' => [
+        'label' => 'Stripe',
+        'tagline' => 'Cards, wallets & more via Stripe Checkout',
+        'emoji' => '💳',
+        'color' => '#635BFF',
+        'hint' => 'Set STRIPE_SECRET_KEY in .env',
+    ],
 ];

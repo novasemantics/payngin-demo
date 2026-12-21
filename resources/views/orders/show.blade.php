@@ -114,10 +114,7 @@
                     </div>
                     <div class="payment-line-meta">
                         <span>{{ $payment->money()->format() }}</span>
-                        <span>Ref · <code>{{ $payment->reference }}</code></span>
-                        @if ($payment->gateway_reference)
-                            <span>Gateway ref · <code>{{ $payment->gateway_reference }}</code></span>
-                        @endif
+                        <span>Reference ID · <code>{{ $payment->reference_id ?: '—' }}</code></span>
                         @if ($payment->transaction_id)
                             <span>Transaction · <code>{{ $payment->transaction_id }}</code></span>
                         @endif

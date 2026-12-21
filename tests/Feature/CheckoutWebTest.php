@@ -12,6 +12,7 @@ use Database\Seeders\ProductSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Novasemantics\Payngin\Enums\PaymentStatus;
+use Novasemantics\Payngin\Money\Money;
 use Tests\Concerns\ConfiguresPayngin;
 use Tests\TestCase;
 
@@ -35,6 +36,7 @@ class CheckoutWebTest extends TestCase
             ->assertSee('Ilam Gold Tea')
             ->assertSee('eSewa')
             ->assertSee('Khalti')
+            ->assertSee('Stripe')
             ->assertSee('not configured');
     }
 
@@ -46,7 +48,10 @@ class CheckoutWebTest extends TestCase
             ->assertSee('Pay NPR 650.00')
             ->assertSee('Refunds (full + partial)')
             ->assertSee('Status lookup')
-            ->assertSee('CREDITOR.pfx');
+            ->assertSee('CREDITOR.pfx')
+            ->assertSee('value="Ram Bahadur"', false)
+            ->assertSee('value="ram@example.com"', false)
+            ->assertSee('value="9800000000"', false);
     }
 
     public function test_esewa_checkout_creates_order_and_returns_auto_submitting_form(): void
@@ -82,15 +87,14 @@ class CheckoutWebTest extends TestCase
         $this->assertSame(PaymentStatus::Pending, $payment->status);
         $this->assertSame(130000, $payment->amount);
         $this->assertSame('NPR', $payment->currency);
-        $this->assertNull($payment->gateway_reference);
+        $this->assertSame(16, strlen($payment->reference_id));
+        $this->assertMatchesRegularExpression('/^[A-Z0-9]{16}$/', $payment->reference_id);
         $this->assertNull($payment->transaction_id);
-        $this->assertLessThanOrEqual(20, strlen($payment->reference));
-        $this->assertMatchesRegularExpression('/^'.preg_quote($order->order_number, '/').'-[A-Z0-9]{4}$/', $payment->reference);
         $this->assertSame('form_post', $payment->request_payload['type'] ?? null);
         $this->assertSame('https://rc-epay.esewa.com.np/api/epay/main/v2/form', $payment->request_payload['url'] ?? null);
         $this->assertTrue($payment->order->is($order));
 
-        $response->assertSee('name="transaction_uuid" value="'.$payment->reference.'"', false);
+        $response->assertSee('name="transaction_uuid" value="'.$payment->reference_id.'"', false);
 
         $this->assertSame(1, OrderActivity::query()->where('type', 'order.created')->count());
         $this->assertSame(1, OrderActivity::query()->where('type', 'payment.initiated')->count());
@@ -112,7 +116,7 @@ class CheckoutWebTest extends TestCase
 
         $order = Order::query()->sole();
         $payment = Payment::query()->sole();
-        $this->assertSame('PIDX_DEMO_1', $payment->gateway_reference);
+        $this->assertSame('PIDX_DEMO_1', $payment->reference_id);
         $this->assertSame('redirect', $payment->request_payload['type'] ?? null);
         $this->assertSame(OrderStatus::Pending, $order->status);
 
@@ -123,7 +127,7 @@ class CheckoutWebTest extends TestCase
             'order' => $order->order_number,
         ]).'?'.http_build_query([
             'pidx' => 'PIDX_DEMO_1',
-            'purchase_order_id' => $payment->reference,
+            'purchase_order_id' => 'IGNORED-MERCHANT-REF',
             'status' => 'Completed',
             'transaction_id' => 'TXN_DEMO_1',
         ]));
@@ -149,7 +153,7 @@ class CheckoutWebTest extends TestCase
             ->assertSee('Paid')
             ->assertSee('PIDX_DEMO_1')
             ->assertSee('TXN_DEMO_1')
-            ->assertSee($payment->reference);
+            ->assertSee($payment->reference_id);
     }
 
     public function test_repeated_khalti_callback_does_not_duplicate_completion_activity(): void
@@ -172,7 +176,7 @@ class CheckoutWebTest extends TestCase
             'order' => $order->order_number,
         ]).'?'.http_build_query([
             'pidx' => 'PIDX_DEMO_1',
-            'purchase_order_id' => $payment->reference,
+            'purchase_order_id' => 'IGNORED-MERCHANT-REF',
             'status' => 'Completed',
             'transaction_id' => 'TXN_DEMO_1',
         ]);
@@ -235,7 +239,7 @@ class CheckoutWebTest extends TestCase
             'order' => $order->order_number,
         ]).'?'.http_build_query([
             'pidx' => 'OTHER_PIDX',
-            'purchase_order_id' => $payment->reference,
+            'purchase_order_id' => 'IGNORED-MERCHANT-REF',
             'status' => 'Completed',
         ]))->assertRedirect(route('orders.show', $order))
             ->assertSessionHas('error');
@@ -266,7 +270,7 @@ class CheckoutWebTest extends TestCase
             'order' => $order->order_number,
         ]).'?'.http_build_query([
             'pidx' => 'PIDX_DEMO_1',
-            'purchase_order_id' => $payment->reference,
+            'purchase_order_id' => 'IGNORED-MERCHANT-REF',
             'status' => 'Completed',
         ]))->assertRedirect(route('orders.show', $order));
 
@@ -274,6 +278,81 @@ class CheckoutWebTest extends TestCase
         $this->assertSame('amount_mismatch', $payment->fresh()->failure_reason);
         $this->assertSame(OrderStatus::Ambiguous, $order->fresh()->status);
         $this->assertNull($order->fresh()->paid_at);
+    }
+
+    public function test_stripe_checkout_redirects_and_callback_marks_order_paid(): void
+    {
+        $this->fakeStripeInitiation();
+
+        $response = $this->post(route('checkout.store', $this->momo()), [
+            'quantity' => 1,
+            'customer_name' => 'Sita Sharma',
+            'customer_email' => 'sita@example.com',
+            'customer_phone' => '9800000001',
+            'gateway' => 'stripe',
+        ]);
+
+        $response->assertRedirect('https://checkout.stripe.test/c/pay/cs_test_demo');
+
+        $order = Order::query()->sole();
+        $payment = Payment::query()->sole();
+        $this->assertSame('cs_test_demo', $payment->reference_id);
+        $this->assertSame('redirect', $payment->request_payload['type'] ?? null);
+        $this->assertSame(OrderStatus::Pending, $order->status);
+
+        $this->fakeStripeSession([
+            'id' => 'cs_test_demo',
+            'amount_total' => 65000,
+            'currency' => 'npr',
+            'payment_intent' => 'pi_test_demo',
+        ]);
+
+        $this->get(route('payments.callback', [
+            'gateway' => 'stripe',
+            'order' => $order->order_number,
+        ]).'?'.http_build_query([
+            'session_id' => 'cs_test_demo',
+        ]))->assertRedirect(route('orders.show', $order))
+            ->assertSessionHas('success');
+
+        $order->refresh();
+        $payment->refresh();
+
+        $this->assertSame(OrderStatus::Paid, $order->status);
+        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame('pi_test_demo', $payment->transaction_id);
+        $this->assertEquals(Money::npr(65000), $payment->money());
+    }
+
+    public function test_stripe_callback_rejects_a_session_id_not_bound_to_the_payment(): void
+    {
+        $this->fakeStripeInitiation();
+
+        $this->post(route('checkout.store', $this->momo()), [
+            'quantity' => 1,
+            'customer_name' => 'Sita Sharma',
+            'gateway' => 'stripe',
+        ])->assertRedirect();
+
+        $order = Order::query()->sole();
+        $payment = Payment::query()->sole();
+
+        $this->fakeStripeSession([
+            'id' => 'cs_other',
+            'payment_intent' => 'pi_other',
+        ]);
+
+        $this->get(route('payments.callback', [
+            'gateway' => 'stripe',
+            'order' => $order->order_number,
+        ]).'?'.http_build_query([
+            'session_id' => 'cs_other',
+        ]))->assertRedirect(route('orders.show', $order))
+            ->assertSessionHas('error');
+
+        $this->assertSame(PaymentStatus::Pending, $payment->fresh()->status);
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+        $this->assertTrue(OrderActivity::query()->where('type', 'payment.verification_failed')->exists());
     }
 
     public function test_checkout_rejects_unconfigured_gateway(): void
@@ -327,7 +406,7 @@ class CheckoutWebTest extends TestCase
             'order_id' => $order->id,
             'ulid' => (string) Str::ulid(),
             'gateway' => 'khalti',
-            'reference' => $order->order_number.'-OLD1',
+            'reference_id' => $order->order_number.'-OLD1',
             'amount' => $order->total,
             'currency' => 'NPR',
             'status' => PaymentStatus::Failed,
@@ -346,8 +425,8 @@ class CheckoutWebTest extends TestCase
         $this->assertSame(OrderStatus::Pending, $order->status);
         $this->assertSame(2, $order->payments()->count());
         $latest = $order->payments()->latest('id')->first();
-        $this->assertSame('PIDX_RETRY_2', $latest->gateway_reference);
-        $this->assertNotSame($oldPayment->reference, $latest->reference);
+        $this->assertSame('PIDX_RETRY_2', $latest->reference_id);
+        $this->assertNotSame($oldPayment->reference_id, $latest->reference_id);
         $this->assertSame(PaymentStatus::Pending, $latest->status);
     }
 }

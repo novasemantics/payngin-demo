@@ -26,6 +26,9 @@ trait ConfiguresPayngin
                 'merchant_code' => 'NBQM',
                 'secret_key' => 'a7e3512f5032480a83137793cb2021dc',
             ],
+            'stripe' => [
+                'secret_key' => 'sk_test_demo',
+            ],
             default => [],
         }, $config));
 
@@ -39,12 +42,13 @@ trait ConfiguresPayngin
     }
 
     /**
-     * Deterministic gateway set: eSewa + Khalti only.
+     * Deterministic gateway set: eSewa + Khalti + Stripe.
      */
     protected function configureTestGateways(): void
     {
         $this->configureGateway('esewa');
         $this->configureGateway('khalti');
+        $this->configureGateway('stripe');
         $this->disableGateway('fonepay');
         $this->disableGateway('connectips');
     }
@@ -81,6 +85,39 @@ trait ConfiguresPayngin
             "https://dev.khalti.com/api/merchant-transaction/{$transactionId}/refund/" => Http::response([
                 'detail' => $detail,
             ]),
+        ]);
+    }
+
+    protected function fakeStripeInitiation(string $sessionId = 'cs_test_demo', string $url = 'https://checkout.stripe.test/c/pay/cs_test_demo'): void
+    {
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions' => Http::response([
+                'id' => $sessionId,
+                'object' => 'checkout.session',
+                'status' => 'open',
+                'payment_status' => 'unpaid',
+                'amount_total' => 65000,
+                'currency' => 'npr',
+                'url' => $url,
+                'payment_intent' => null,
+                'metadata' => [],
+            ]),
+        ]);
+    }
+
+    protected function fakeStripeSession(array $overrides = []): void
+    {
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions/*' => Http::response(array_merge([
+                'id' => 'cs_test_demo',
+                'object' => 'checkout.session',
+                'status' => 'complete',
+                'payment_status' => 'paid',
+                'amount_total' => 65000,
+                'currency' => 'npr',
+                'payment_intent' => 'pi_test_demo',
+                'metadata' => [],
+            ], $overrides)),
         ]);
     }
 

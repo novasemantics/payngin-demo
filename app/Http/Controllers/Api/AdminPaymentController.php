@@ -25,7 +25,7 @@ class AdminPaymentController extends Controller
     {
         try {
             $driver = app(Payngin::class)->driver($payment->gateway);
-            $result = $driver->lookup($payment->lookupReference(), $payment->money());
+            $result = $driver->lookup((string) $payment->reference_id, $payment->money());
             $checkout->applyResult($payment, $result);
         } catch (PaynginException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
